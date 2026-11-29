@@ -142,35 +142,4 @@ with st.container(border=True):
         use_container_width=True,
     )
 
-# -----------------------------------------------------------------------------
-# Row 4: Strategic Viva Guidance & Mathematical Formulations
-# -----------------------------------------------------------------------------
-viva_col1, viva_col2 = st.columns(2)
-
-with viva_col1.container(border=True):
-    st.markdown("### Core Viva Question 1")
-    st.markdown(
-        """
-        **Q: Why is deduplication of campus supply critical in this project?**
-        
-        **A**: In the campus dataset, available supply from Grid, Solar, Battery, and Generators 
-        represents **campus-wide totals** for a given `(date, time_slot, scenario)`. 
-        Because these numbers are recorded on each of the 12 building rows, directly summing them 
-        would result in a **12x artificial inflation** of campus generation capacity. 
-        CHRIST EnergyGuard isolates unique `(date, time_slot, scenario)` tuples before summing campus supply.
-        """
-    )
-
-with viva_col2.container(border=True):
-    st.markdown("### Core Viva Question 2")
-    st.markdown(
-        """
-        **Q: How does this dashboard optimize energy allocation rather than just monitoring it?**
-        
-        **A**: Unlike passive monitoring dashboards, CHRIST EnergyGuard implements:
-        1. **Constrained Hierarchical Dispatch**: Ensures life-safety and lab cooling never fail.
-        2. **Scenario Stress-Testing**: Validates campus resilience against 5 simulated disruptions.
-        3. **Trade-Off Modeling**: Balances diesel generator cost (₹) and CO₂ emissions against grid tariffs and solar storage availability.
-        """
-    )
 
