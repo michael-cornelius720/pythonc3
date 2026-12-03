@@ -1,20 +1,19 @@
-"""CHRIST EnergyGuard – Campus Energy Optimization and Management.
+"""CHRIST EnergyGuard - Simple Campus Energy Optimization Dashboard.
 
-An intelligent campus energy analytics and optimization dashboard built with
-Streamlit, Pandas, NumPy, and Matplotlib.
-
-Preserves the Nimbus BI visual design language, compact card spacing,
-typography, and responsive layout while transforming the underlying domain
-to university campus electricity distribution and resilience.
+Built using only Streamlit, Pandas, NumPy, and Matplotlib.
 """
 
 import os
+
 os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
 
-from pathlib import Path
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import streamlit as st
 
-from utils import assistant, data_loader
+import energy_analysis as ea
 
 st.set_page_config(
     page_title="CHRIST EnergyGuard",
@@ -22,143 +21,209 @@ st.set_page_config(
     layout="wide",
 )
 
-STATIC = Path(__file__).parent / "static"
-logo_variant = "dark" if st.context.theme.type == "dark" else "light"
-st.logo(
-    STATIC / f"logo-{logo_variant}.svg",
-    icon_image=STATIC / "icon.svg",
-    size="large",
-)
 
-# -----------------------------------------------------------------------------
-# 5 Dashboard Modules via Multi-Page Navigation
-# -----------------------------------------------------------------------------
-page = st.navigation(
-    [
-        st.Page(
-            "app_pages/overview.py",
-            title="Executive Overview",
-            icon=":material/dashboard:",
-            default=True,
-        ),
-        st.Page(
-            "app_pages/building_analytics.py",
-            title="Building Analytics",
-            icon=":material/domain:",
-        ),
-        st.Page(
-            "app_pages/energy_sources.py",
-            title="Energy Sources",
-            icon=":material/solar_power:",
-        ),
-        st.Page(
-            "app_pages/scenario_simulator.py",
-            title="Scenario Simulator",
-            icon=":material/tune:",
-        ),
-        st.Page(
-            "app_pages/optimization.py",
-            title="Optimization & Advice",
-            icon=":material/psychology:",
-        ),
-    ],
-    position="top",
-)
+@st.cache_data
+def load_cached_data():
+    return ea.load_data()
 
 
-def reset_filters() -> None:
-    """Reset all interactive session filters to default."""
-    st.session_state.selected_scenario = data_loader.ALL_SCENARIOS_LABEL
-    st.session_state.selected_time_slots = []
-    st.session_state.selected_categories = []
-    st.session_state.selected_priorities = []
-    st.session_state.selected_buildings = []
-    st.session_state.annotations = False
+def reset_filters():
+    st.session_state.scenario_filter = "All Scenarios"
+    st.session_state.slot_filter = ea.TIME_SLOTS
+    st.session_state.priority_filter = ea.PRIORITY_LEVELS
 
 
-# -----------------------------------------------------------------------------
-# Sidebar: Operational Status & Academic Metadata
-# -----------------------------------------------------------------------------
+# Load dataset
+df = load_cached_data()
+
+# Sidebar filters
 with st.sidebar:
-    st.markdown("### **CHRIST EnergyGuard**")
-    st.caption("Campus Energy Optimization & Resilience")
+    st.title("CHRIST EnergyGuard")
+    st.caption("Campus Energy Analytics & Optimization")
+    st.divider()
 
-    st.markdown("---")
-    st.markdown("**Campus Operational Status**")
-    active_scenario = st.session_state.get("selected_scenario", data_loader.ALL_SCENARIOS_LABEL)
-    if active_scenario == "Severe Energy Shortage":
-        st.error("Campus Deficit Alert: Prioritized Load Shedding Active")
-    elif active_scenario == "Grid Outage":
-        st.warning("Island Mode: Solar + Battery + Diesel Generators Active")
-    elif active_scenario == "Peak Demand":
-        st.info("High Campus Demand: Battery Peak Shaving Engaged")
+    selected_scenario = st.selectbox(
+        "Operational Scenario",
+        ["All Scenarios"] + ea.SCENARIOS,
+        key="scenario_filter",
+    )
+    selected_slots = st.multiselect(
+        "Time Slots",
+        ea.TIME_SLOTS,
+        default=ea.TIME_SLOTS,
+        key="slot_filter",
+    )
+    selected_priorities = st.multiselect(
+        "Priority Levels",
+        ea.PRIORITY_LEVELS,
+        default=ea.PRIORITY_LEVELS,
+        key="priority_filter",
+    )
+
+    st.button("Reset Filters", on_click=reset_filters, width="stretch")
+    st.divider()
+
+    if selected_scenario == "Severe Energy Shortage":
+        st.error("Severe Shortage: Load shedding active for non-critical blocks.")
+    elif selected_scenario == "Grid Outage":
+        st.warning("Grid Outage: Running on Solar, Battery, and Diesel Generators.")
+    elif selected_scenario == "Peak Demand":
+        st.info("Peak Demand: High campus load, Battery support engaged.")
     else:
-        st.success("Normal Operation: Grid & Solar Synchronized")
+        st.success("Normal / Balanced Operation")
 
-# -----------------------------------------------------------------------------
-# Top Header & Action Controls
-# -----------------------------------------------------------------------------
-with st.container(horizontal=True, vertical_alignment="center"):
-    with st.container(gap=None):
-        st.title(page.title, icon=page.icon, anchor=False)
-        summary = st.empty()
-    st.button(
-        "Reset",
-        icon=":material/restart_alt:",
-        type="tertiary",
-        on_click=reset_filters,
-        help="Reset scenario and filters to default view",
-    )
-    if st.button(
-        "Ask Energy Advisor",
-        icon=":material/auto_awesome:",
-        help="Open AI operational advisor with current filter context",
-    ):
-        assistant.ask_ai_drawer(page.title)
+# Apply filters
+filtered_df = ea.filter_data(df, selected_scenario, selected_slots, selected_priorities)
 
-# -----------------------------------------------------------------------------
-# Persistent Global Filter Toolbar
-# -----------------------------------------------------------------------------
-with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-    st.segmented_control(
-        "Scenario",
-        [data_loader.ALL_SCENARIOS_LABEL, *data_loader.SCENARIOS],
-        default=data_loader.ALL_SCENARIOS_LABEL,
-        key="selected_scenario",
-        label_visibility="collapsed",
+st.title("CHRIST EnergyGuard Dashboard")
+st.caption(
+    f"Scenario: {selected_scenario} | Records shown: {len(filtered_df):,} / {len(df):,}"
+)
+
+if filtered_df.empty:
+    st.warning("No records match the selected filters. Please adjust the sidebar filters.")
+    st.stop()
+
+kpis = ea.calculate_kpis(filtered_df)
+
+# Four main tabs replacing multiple separate page files
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["Overview", "Building Analytics", "Energy Sources", "Optimization & Scenarios"]
+)
+
+# -------------------------------------------------------------------------
+# Tab 1: Executive Overview
+# -------------------------------------------------------------------------
+with tab1:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Demand", f"{kpis['demand']:,.0f} kWh", border=True)
+    c2.metric("Available Supply (Deduplicated)", f"{kpis['supply']:,.0f} kWh", border=True)
+    c3.metric(
+        "Allocated Energy",
+        f"{kpis['allocated']:,.0f} kWh",
+        f"{kpis['coverage_pct']:.1f}% Coverage",
+        border=True,
     )
-    with st.popover("Campus Filters", icon=":material/tune:"):
-        st.pills(
-            "Time Slots",
-            data_loader.TIME_SLOTS,
-            selection_mode="multi",
-            key="selected_time_slots",
-            help="Select one or more daily operational time slots.",
-        )
-        st.pills(
-            "Building Categories",
-            data_loader.BUILDING_CATEGORIES,
-            selection_mode="multi",
-            key="selected_categories",
-            help="Filter campus facilities by functional category.",
-        )
-        st.pills(
-            "Priority Levels",
-            data_loader.PRIORITY_LEVELS,
-            selection_mode="multi",
-            key="selected_priorities",
-            help="Filter by building life-safety and operational priority.",
-        )
-        st.caption("Filters update all 5 modules and charts dynamically.")
-    st.toggle(
-        "Annotations",
-        value=False,
-        key="annotations",
-        help="Highlight critical operational thresholds on visual charts.",
+    c4.metric(
+        "Unmet Deficit",
+        f"{kpis['unmet']:,.0f} kWh",
+        delta="Deficit" if kpis["unmet"] > 0 else "Fully Met",
+        delta_color="inverse" if kpis["unmet"] > 0 else "off",
+        border=True,
     )
 
-# Dynamic filter summary caption
-summary.caption(data_loader.current_filters().describe())
+    s1, s2, s3 = st.columns(3)
+    s1.metric("Demand Coverage", f"{kpis['coverage_pct']:.1f}%", border=True)
+    s2.metric("Estimated Cost", f"₹{kpis['cost']:,.0f}", border=True)
+    s3.metric("Estimated CO₂ Emissions", f"{kpis['co2']:,.1f} kg", border=True)
 
-# Execute the active page
-page.run()
+    col_left, col_right = st.columns(2)
+    with col_left:
+        fig1 = ea.plot_category_demand_vs_allocated(filtered_df)
+        st.pyplot(fig1, width="stretch")
+        plt.close(fig1)
+
+    with col_right:
+        fig2 = ea.plot_daily_trend(filtered_df)
+        st.pyplot(fig2, width="stretch")
+        plt.close(fig2)
+
+    fig3 = ea.plot_scenario_comparison(df)
+    st.pyplot(fig3, width="stretch")
+    plt.close(fig3)
+
+# -------------------------------------------------------------------------
+# Tab 2: Building Analytics
+# -------------------------------------------------------------------------
+with tab2:
+    building_df = ea.get_building_summary(filtered_df)
+
+    search = st.text_input("Search Building", placeholder="Type a building name...")
+    if search:
+        building_df = building_df[
+            building_df["building"].str.contains(search, case=False, regex=False)
+        ]
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Buildings Shown", f"{len(building_df)}", border=True)
+    m2.metric(
+        "Fully Supplied",
+        f"{(building_df['status'] == 'Fully Supplied').sum()}",
+        border=True,
+    )
+    m3.metric(
+        "Unserved Buildings",
+        f"{(building_df['status'] == 'Unserved').sum()}",
+        border=True,
+    )
+
+    fig_b = ea.plot_building_allocation(filtered_df)
+    st.pyplot(fig_b, width="stretch")
+    plt.close(fig_b)
+
+    st.subheader("Building Energy Summary Table")
+    st.dataframe(building_df, hide_index=True, width="stretch")
+
+# -------------------------------------------------------------------------
+# Tab 3: Energy Sources
+# -------------------------------------------------------------------------
+with tab3:
+    src_c1, src_c2, src_c3, src_c4 = st.columns(4)
+    src_c1.metric("Grid Allocated", f"{kpis['grid_alloc']:,.0f} kWh", border=True)
+    src_c2.metric("Solar Allocated", f"{kpis['solar_alloc']:,.0f} kWh", border=True)
+    src_c3.metric("Battery Allocated", f"{kpis['battery_alloc']:,.0f} kWh", border=True)
+    src_c4.metric("Generator Allocated", f"{kpis['gen_alloc']:,.0f} kWh", border=True)
+
+    st.info(
+        f"Clean Renewable Share (Solar + Battery): **{kpis['renewable_pct']:.1f}%** | "
+        f"Grid Dependence: **{kpis['grid_pct']:.1f}%**"
+    )
+
+    col_src1, col_src2 = st.columns([3, 2])
+    with col_src1:
+        fig_s = ea.plot_source_mix_by_timeslot(filtered_df)
+        st.pyplot(fig_s, width="stretch")
+        plt.close(fig_s)
+
+    with col_src2:
+        st.subheader("Source Utilization Table")
+        source_df = ea.get_source_summary(filtered_df)
+        st.dataframe(source_df, hide_index=True, width="stretch")
+
+# -------------------------------------------------------------------------
+# Tab 4: Optimization & Scenarios
+# -------------------------------------------------------------------------
+with tab4:
+    if kpis["unmet"] > 0:
+        st.error(
+            f"Active Shortage: {kpis['unmet']:,.0f} kWh unmet. "
+            "Priority allocation protects Tier 1 Critical buildings first."
+        )
+    else:
+        st.success("Optimal Supply: 100% of campus electricity demand is covered.")
+
+    col_opt1, col_opt2 = st.columns([3, 2])
+    with col_opt1:
+        fig_crit = ea.plot_critical_audit(filtered_df)
+        st.pyplot(fig_crit, width="stretch")
+        plt.close(fig_crit)
+
+    with col_opt2:
+        st.subheader("Priority Allocation Rule")
+        st.markdown(
+            """
+            When electricity supply is limited, power is distributed by priority:
+            1. **Critical (Score 5)**: Medical Centre, Science Labs, CS Block — minimum operational need protected first.
+            2. **High (Score 4)**: Central Block, Library, Hostels, Research Block.
+            3. **Medium (Score 3)**: Administrative Block, Cafeteria.
+            4. **Low (Score 1–2)**: Sports Complex, Auditorium — shed first during severe shortages.
+            """
+        )
+
+    st.subheader("Priority Tier Summary")
+    tier_df = ea.get_priority_summary(filtered_df)
+    st.dataframe(tier_df, hide_index=True, width="stretch")
+
+    st.subheader("All Scenarios Comparison")
+    scn_df = ea.get_scenario_summary(df)
+    st.dataframe(scn_df, hide_index=True, width="stretch")
