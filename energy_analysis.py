@@ -464,7 +464,9 @@ def plot_demand_boxplot(df):
         ax.axis("off")
         return fig
 
-    box = ax.boxplot(data, tick_labels=slots, patch_artist=True)
+    box = ax.boxplot(data, patch_artist=True)
+    ax.set_xticks(np.arange(1, len(slots) + 1))
+    ax.set_xticklabels(slots)
     colors = ["#5B5BD6", "#0F9D8A", "#E2590F", "#7C5BD6"]
     for patch, color in zip(box["boxes"], colors):
         patch.set_facecolor(color)
