@@ -535,3 +535,38 @@ def plot_source_pie_chart(df):
     ax.set_title("Energy Source Share (Pie Chart)")
     fig.tight_layout()
     return fig
+
+
+def plot_demand_vs_co2_scatter(df):
+    """Scatter plot showing relationship between electricity demand and CO2 emissions."""
+    fig, ax = _new_figure((8, 4.2))
+    if df.empty:
+        ax.text(0.5, 0.5, "No data available", ha="center", va="center")
+        ax.axis("off")
+        return fig
+
+    colors = {
+        "Critical": "#DC2626",
+        "High": "#EA580C",
+        "Medium": "#CA8A04",
+        "Low": "#0B84E5",
+    }
+    for priority in PRIORITY_LEVELS:
+        sub = df[df["priority_level"] == priority]
+        if not sub.empty:
+            ax.scatter(
+                sub["energy_demand_kwh"],
+                sub["estimated_co2_kg"],
+                label=priority,
+                color=colors[priority],
+                alpha=0.55,
+                s=22,
+            )
+
+    ax.set_title("Electricity Demand vs. CO₂ Emissions (Scatter Plot)")
+    ax.set_xlabel("Electricity Demand (kWh)")
+    ax.set_ylabel("Estimated CO₂ Emissions (kg)")
+    ax.legend()
+    _clean_axes(ax, "both")
+    fig.tight_layout()
+    return fig

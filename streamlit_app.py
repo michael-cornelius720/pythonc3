@@ -1,10 +1,4 @@
-"""CHRIST EnergyGuard - Simple Campus Energy Optimization Dashboard.
-
-Built using only Streamlit, Pandas, NumPy, and Matplotlib.
-"""
-
 import streamlit as st
-
 import energy_analysis as ea
 
 st.set_page_config(
@@ -224,6 +218,9 @@ with tab4:
     st.subheader("Priority Tier Summary")
     tier_df = ea.get_priority_summary(filtered_df)
     st.dataframe(tier_df, hide_index=True, width="stretch")
+
+    fig_scatter = ea.plot_demand_vs_co2_scatter(filtered_df)
+    st.pyplot(fig_scatter, width="stretch")
 
     st.subheader("All Scenarios Comparison")
     scn_df = ea.get_scenario_summary(df)
