@@ -3,14 +3,6 @@
 Built using only Streamlit, Pandas, NumPy, and Matplotlib.
 """
 
-import os
-
-os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import streamlit as st
 
 import energy_analysis as ea
@@ -121,16 +113,19 @@ with tab1:
     with col_left:
         fig1 = ea.plot_category_demand_vs_allocated(filtered_df)
         st.pyplot(fig1, width="stretch")
-        plt.close(fig1)
 
     with col_right:
         fig2 = ea.plot_daily_trend(filtered_df)
         st.pyplot(fig2, width="stretch")
-        plt.close(fig2)
 
-    fig3 = ea.plot_scenario_comparison(df)
-    st.pyplot(fig3, width="stretch")
-    plt.close(fig3)
+    col_bot_left, col_bot_right = st.columns(2)
+    with col_bot_left:
+        fig3 = ea.plot_scenario_comparison(df)
+        st.pyplot(fig3, width="stretch")
+
+    with col_bot_right:
+        fig4 = ea.plot_demand_frequency_polygon(filtered_df)
+        st.pyplot(fig4, width="stretch")
 
 # -------------------------------------------------------------------------
 # Tab 2: Building Analytics
@@ -157,9 +152,14 @@ with tab2:
         border=True,
     )
 
-    fig_b = ea.plot_building_allocation(filtered_df)
-    st.pyplot(fig_b, width="stretch")
-    plt.close(fig_b)
+    col_b1, col_b2 = st.columns(2)
+    with col_b1:
+        fig_b = ea.plot_building_allocation(filtered_df)
+        st.pyplot(fig_b, width="stretch")
+
+    with col_b2:
+        fig_box = ea.plot_demand_boxplot(filtered_df)
+        st.pyplot(fig_box, width="stretch")
 
     st.subheader("Building Energy Summary Table")
     st.dataframe(building_df, hide_index=True, width="stretch")
@@ -179,16 +179,18 @@ with tab3:
         f"Grid Dependence: **{kpis['grid_pct']:.1f}%**"
     )
 
-    col_src1, col_src2 = st.columns([3, 2])
+    col_src1, col_src2 = st.columns(2)
     with col_src1:
         fig_s = ea.plot_source_mix_by_timeslot(filtered_df)
         st.pyplot(fig_s, width="stretch")
-        plt.close(fig_s)
 
     with col_src2:
-        st.subheader("Source Utilization Table")
-        source_df = ea.get_source_summary(filtered_df)
-        st.dataframe(source_df, hide_index=True, width="stretch")
+        fig_pie = ea.plot_source_pie_chart(filtered_df)
+        st.pyplot(fig_pie, width="stretch")
+
+    st.subheader("Source Utilization Table")
+    source_df = ea.get_source_summary(filtered_df)
+    st.dataframe(source_df, hide_index=True, width="stretch")
 
 # -------------------------------------------------------------------------
 # Tab 4: Optimization & Scenarios
@@ -206,7 +208,6 @@ with tab4:
     with col_opt1:
         fig_crit = ea.plot_critical_audit(filtered_df)
         st.pyplot(fig_crit, width="stretch")
-        plt.close(fig_crit)
 
     with col_opt2:
         st.subheader("Priority Allocation Rule")

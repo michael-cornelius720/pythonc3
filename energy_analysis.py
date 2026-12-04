@@ -4,10 +4,7 @@ import os
 
 os.environ["MPLCONFIGDIR"] = "/tmp/matplotlib"
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 
@@ -273,6 +270,13 @@ def get_priority_summary(df):
     return tier_df
 
 
+def _new_figure(figsize=(8, 4.2)):
+    """Create a Matplotlib Figure and Axes without pyplot."""
+    fig = Figure(figsize=figsize)
+    ax = fig.add_subplot(1, 1, 1)
+    return fig, ax
+
+
 def _clean_axes(ax, grid_axis="y"):
     """Apply clean visual styling to a Matplotlib axes."""
     ax.spines["top"].set_visible(False)
@@ -292,7 +296,7 @@ def plot_category_demand_vs_allocated(df):
     x = np.arange(len(cat_df))
     width = 0.35
 
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    fig, ax = _new_figure((8, 4.2))
     ax.bar(x - width / 2, cat_df["energy_demand_kwh"], width, label="Demand", color="#5B5BD6")
     ax.bar(x + width / 2, cat_df["allocated_energy_kwh"], width, label="Allocated", color="#0F9D8A")
 
@@ -314,7 +318,7 @@ def plot_daily_trend(df):
         .sort_index()
     )
 
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    fig, ax = _new_figure((8, 4.2))
     ax.plot(daily.index, daily["energy_demand_kwh"], label="Demand", color="#5B5BD6", marker="o", markersize=3)
     ax.plot(daily.index, daily["allocated_energy_kwh"], label="Allocated", color="#0F9D8A", marker="s", markersize=3)
 
@@ -343,7 +347,7 @@ def plot_scenario_comparison(df):
     x = np.arange(len(SCENARIOS))
     width = 0.25
 
-    fig, ax = plt.subplots(figsize=(9, 4.2))
+    fig, ax = _new_figure((9, 4.2))
     ax.bar(x - width, scn_df["energy_demand_kwh"], width, label="Demand", color="#5B5BD6")
     ax.bar(x, scn_df["allocated_energy_kwh"], width, label="Allocated", color="#0F9D8A")
     ax.bar(x + width, scn_df["unmet_demand_kwh"], width, label="Unmet Deficit", color="#DC2626")
@@ -369,7 +373,7 @@ def plot_building_allocation(df):
     y = np.arange(len(b_df))
     height = 0.36
 
-    fig, ax = plt.subplots(figsize=(8.5, 5.5))
+    fig, ax = _new_figure((8.5, 5.5))
     ax.barh(y + height / 2, b_df["energy_demand_kwh"], height, label="Demand", color="#5B5BD6")
     ax.barh(y - height / 2, b_df["allocated_energy_kwh"], height, label="Allocated", color="#0F9D8A")
 
@@ -399,7 +403,7 @@ def plot_source_mix_by_timeslot(df):
     battery = slot_df["battery_energy_allocated_kwh"].values
     gen = slot_df["generator_energy_allocated_kwh"].values
 
-    fig, ax = plt.subplots(figsize=(8, 4.3))
+    fig, ax = _new_figure((8, 4.3))
     ax.bar(x, grid, 0.5, label="Grid", color="#5B5BD6")
     ax.bar(x, solar, 0.5, bottom=grid, label="Solar", color="#CA8A04")
     ax.bar(x, battery, 0.5, bottom=grid + solar, label="Battery", color="#16A34A")
@@ -418,7 +422,7 @@ def plot_source_mix_by_timeslot(df):
 def plot_critical_audit(df):
     """Compare Full Demand, Minimum Need, and Allocated Energy for Critical buildings."""
     crit_df = df[df["priority_level"] == "Critical"]
-    fig, ax = plt.subplots(figsize=(8, 4.2))
+    fig, ax = _new_figure((8, 4.2))
     if crit_df.empty:
         ax.text(0.5, 0.5, "No Critical priority buildings selected", ha="center", va="center")
         ax.axis("off")
@@ -445,5 +449,89 @@ def plot_critical_audit(df):
     ax.set_xticklabels(agg.index, fontsize=8.5)
     ax.legend()
     _clean_axes(ax, "y")
+    fig.tight_layout()
+    return fig
+
+
+def plot_demand_boxplot(df):
+    """Box plot showing distribution of building electricity demand by time slot."""
+    slots = [s for s in TIME_SLOTS if not df[df["time_slot"] == s].empty]
+    data = [df[df["time_slot"] == s]["energy_demand_kwh"].values for s in slots]
+
+    fig, ax = _new_figure((8, 4.5))
+    if not data:
+        ax.text(0.5, 0.5, "No data available", ha="center", va="center")
+        ax.axis("off")
+        return fig
+
+    box = ax.boxplot(data, tick_labels=slots, patch_artist=True)
+    colors = ["#5B5BD6", "#0F9D8A", "#E2590F", "#7C5BD6"]
+    for patch, color in zip(box["boxes"], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.6)
+
+    ax.set_title("Electricity Demand Distribution by Time Slot (Box Plot)")
+    ax.set_xlabel("Time Slot")
+    ax.set_ylabel("Building Demand (kWh)")
+    _clean_axes(ax, "y")
+    fig.tight_layout()
+    return fig
+
+
+def plot_demand_frequency_polygon(df):
+    """Frequency polygon of building electricity demand using NumPy histogram."""
+    values = df["energy_demand_kwh"].values
+
+    fig, ax = _new_figure((8, 4.2))
+    if len(values) == 0:
+        ax.text(0.5, 0.5, "No data available", ha="center", va="center")
+        ax.axis("off")
+        return fig
+
+    counts, bin_edges = np.histogram(values, bins=12)
+    midpoints = (bin_edges[:-1] + bin_edges[1:]) / 2
+
+    ax.plot(midpoints, counts, marker="o", linewidth=2, color="#5B5BD6", label="Frequency")
+    ax.fill_between(midpoints, counts, color="#5B5BD6", alpha=0.15)
+
+    ax.set_title("Building Electricity Demand Frequency Polygon")
+    ax.set_xlabel("Electricity Demand (kWh)")
+    ax.set_ylabel("Number of Records (Frequency)")
+    ax.legend()
+    _clean_axes(ax, "y")
+    fig.tight_layout()
+    return fig
+
+
+def plot_source_pie_chart(df):
+    """Pie chart showing percentage share of each energy source."""
+    kpis = calculate_kpis(df)
+    all_sources = [
+        ("Grid", kpis["grid_alloc"], "#5B5BD6"),
+        ("Solar", kpis["solar_alloc"], "#CA8A04"),
+        ("Battery", kpis["battery_alloc"], "#16A34A"),
+        ("Generator", kpis["gen_alloc"], "#E2590F"),
+    ]
+    active = [(name, val, col) for name, val, col in all_sources if val > 0]
+
+    fig, ax = _new_figure((7, 4.3))
+    if not active:
+        ax.text(0.5, 0.5, "No allocated energy in current view", ha="center", va="center")
+        ax.axis("off")
+        return fig
+
+    labels = [item[0] for item in active]
+    sizes = [item[1] for item in active]
+    colors = [item[2] for item in active]
+
+    ax.pie(
+        sizes,
+        labels=labels,
+        colors=colors,
+        autopct="%1.1f%%",
+        startangle=90,
+        pctdistance=0.75,
+    )
+    ax.set_title("Energy Source Share (Pie Chart)")
     fig.tight_layout()
     return fig
